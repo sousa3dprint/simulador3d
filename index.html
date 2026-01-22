@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Simulador de Custo 3D Pro</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.2.7/pdfmake.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.2.7/vfs_fonts.js"></script>
+
+    <style>
+        :root { --primary: #2563eb; --primary-hover: #1d4ed8; --bg: #f8fafc; --card: #ffffff; --text: #1e293b; --muted: #64748b; --border: #e2e8f0; --profit: #10b981; }
+        body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 40px 20px; line-height: 1.5; }
+        .container { max-width: 900px; margin: auto; }
+        header { text-align: center; margin-bottom: 30px; }
+        .card { background: var(--card); padding: 30px; border-radius: 16px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); border: 1px solid var(--border); }
+        .section-title { font-size: 13px; font-weight: 700; text-transform: uppercase; color: var(--muted); margin: 25px 0 15px; display: flex; align-items: center; gap: 8px; }
+        .grid { display: grid; gap: 15px; margin-bottom: 15px; }
+        .cols2 { grid-template-columns: repeat(2, 1fr); }
+        .cols3 { grid-template-columns: repeat(3, 1fr); }
+        .cols4 { grid-template-columns: repeat(4, 1fr); }
+        label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 5px; }
+        input, select, textarea { width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 8px; font-family: inherit; font-size: 14px; box-sizing: border-box; }
+        .piece { background: #f8fafc; padding: 20px; border-radius: 12px; border: 1px solid var(--border); margin-bottom: 20px; }
+        .piece-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; border-bottom: 1px solid #e2e8f0; padding-bottom: 10px; }
+        button { padding: 12px 20px; border-radius: 8px; border: 0; font-weight: 600; cursor: pointer; transition: 0.2s; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+        .btn-primary { background: var(--primary); color: #fff; width: 100%; }
+        .btn-secondary { background: #fff; border: 1px solid var(--border); color: var(--text); }
+        .btn-ghost { background: transparent; color: #ef4444; font-size: 13px; }
+        .btn-pdf { background: #e11d48; color: white; }
+        .results-panel { background: #0f172a; color: #fff; padding: 25px; border-radius: 12px; margin-top: 30px; }
+        .results-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 15px; margin-bottom: 20px; }
+        .res-value { display: block; font-size: 16px; font-weight: 700; color: #fff; margin-top: 4px; }
+        .total-price { border-top: 1px solid #334155; padding-top: 15px; display: flex; flex-direction: column; gap: 8px; }
+        .price-line { display: flex; justify-content: space-between; align-items: center; width: 100%; }
+        .profit-highlight { color: var(--profit); font-weight: 600; }
+        @media(max-width:720px){ .cols2, .cols3, .cols4 { grid-template-columns: 1fr; } }
+    </style>
+</head>
+<body>
+<div class="container">
+    <header>
+        <h1>Simulador de Custo 3D</h1>
+        <p>Gere orçamentos e guarde-os na Google Sheets.</p>
+    </header>
+
+    <div class="card">
+        <div class="section-title">👤 Projeto e Cliente</div>
+        <div class="grid cols2">
+            <div><label>Cliente</label><input id="cliente" placeholder="Nome do cliente"></div>
+            <div><label>Projeto</label><input id="projeto" placeholder="Ex: Miniatura Dragão"></div>
+        </div>
+
+        <div class="section-title">🧩 Peças e Materiais</div>
+        <div id="pecas"></div>
+        <button class="btn-secondary" style="width:100%" onclick="adicionarPeca()">➕ Adicionar Peça</button>
+        
+        <div class="section-title">💼 Mão de Obra e Margem</div>
+        <div class="grid cols3">
+            <div><label>Mão de obra (€/h)</label><input id="maoObraH" type="number" value="0.5"></div>
+            <div><label>Tempo Mão de obra (h)</label><input id="tempoMao" type="number" value="1"></div>
+            <div><label>Lucro (%)</label><input id="lucroPct" type="number" value="50"></div>
+        </div>
+
+        <div class="section-title">⚙️ Custos Fixos (Máquina)</div>
+        <div class="grid cols2">
+            <div><label>Consumo (W)</label><input id="consW" value="1050" type="number"></div>
+            <div><label>Desgaste (€/h)</label><input id="desgH" value="0.50" type="number"></div>
+        </div>
+
+        <div style="margin-top:20px"><label>Observações</label><textarea id="observacoes"></textarea></div>
+
+        <div class="grid cols2" style="margin-top:30px">
+            <button class="btn-primary" onclick="calcular()">⚡ Calcular Agora</button>
+            <div style="display:flex; gap:10px; flex-wrap:wrap">
+                <button class="btn-secondary" style="flex:1" onclick="guardar()">💾 Guardar na Google</button>
+                <button class="btn-pdf" style="flex:1" onclick="gerarPDF()">📄 Baixar PDF</button>
+            </div>
+        </div>
+
+        <div id="result-area" style="display:none">
+            <div class="results-panel">
+                <div class="results-grid">
+                    <div>Material <span class="res-value" id="rMaterial">€0,00</span></div>
+                    <div>Energia <span class="res-value" id="rEnergia">€0,00</span></div>
+                    <div>Desgaste <span class="res-value" id="rDesgaste">€0,00</span></div>
+                    <div>Extras <span class="res-value" id="rExtras">€0,00</span></div>
+                    <div>Mão Obra <span class="res-value" id="rMao">€0,00</span></div>
+                </div>
+                <div class="total-price">
+                    <div class="price-line"><span class="label">Custo de Produção</span><span class="value" id="rCustoProducao">€0,00</span></div>
+                    <div class="price-line"><span class="label">Lucro Aplicado</span><span class="value profit-highlight" id="rLucroEuros">€0,00</span></div>
+                    <div class="price-line" style="font-size: 24px; font-weight: 800; color:#38bdf8">
+                        <span class="label">Preço Final</span><span class="value" id="rTotal">€0,00</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const f = v => Number(v).toLocaleString('pt-PT', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    let contador = 0;
+    let dadosPDF = null;
+
+    function adicionarPeca() {
+        contador++;
+        const div = document.createElement('div');
+        div.className = 'piece';
+        div.innerHTML = `
+            <div class="piece-header">
+                <input type="text" class="p-nome" style="font-weight:700; border:none; background:transparent; width:70%" value="Peça #${contador}">
+                <button class="btn-ghost" onclick="this.parentElement.parentElement.remove()">❌</button>
+            </div>
+            <div class="grid cols2">
+                <div><label>Material</label><select class="p-mat"><option value="20">PLA</option><option value="25">PETG</option></select></div>
+                <div><label>Preço Material (€/kg)</label><input type="number" class="p-preco" value="20"></div>
+            </div>
+            <div class="grid cols4">
+                <div><label>Peso (g)</label><input type="number" class="p-peso" value="0"></div>
+                <div><label>Tempo (h)</label><input type="number" class="p-tempo" value="0"></div>
+                <div><label>Qtd</label><input type="number" class="p-qtd" value="1"></div>
+                <div><label>Extras (€/un)</label><input type="number" class="p-extras" value="0"></div>
+            </div>`;
+        document.getElementById('pecas').appendChild(div);
+    }
+    adicionarPeca();
+
+    function calcular() {
+        const cliente = document.getElementById('cliente').value || 'Sem Nome';
+        const projeto = document.getElementById('projeto').value || 'Impressão 3D';
+        let mat = 0, ene = 0, desg = 0, extras = 0, tempoTotal = 0;
+        const cW = +document.getElementById('consW').value || 0;
+        const dH = +document.getElementById('desgH').value || 0;
+        const pecasLista = [];
+
+        document.querySelectorAll('.piece').forEach(p => {
+            const pNome = p.querySelector('.p-nome').value;
+            const pMat = p.querySelector('.p-mat').selectedOptions[0].text;
+            const pPreco = +p.querySelector('.p-preco').value || 0;
+            const pPeso = +p.querySelector('.p-peso').value || 0;
+            const pTempo = +p.querySelector('.p-tempo').value || 0;
+            const pQtd = +p.querySelector('.p-qtd').value || 1;
+            const pExtras = +p.querySelector('.p-extras').value || 0;
+            
+            mat += (pPreco/1000) * pPeso * pQtd;
+            ene += (cW/1000) * pTempo * 0.3 * pQtd;
+            desg += dH * pTempo * pQtd;
+            extras += pExtras * pQtd;
+            tempoTotal += (pTempo * pQtd);
+            pecasLista.push({ nome: pNome, material: pMat, peso: pPeso, qtd: pQtd, tempo: pTempo, extras: pExtras });
+        });
+
+        const mao = (+document.getElementById('maoObraH').value || 0) * (+document.getElementById('tempoMao').value || 0);
+        const custoBase = mat + ene + desg + extras + mao;
+        const lucro = custoBase * ((+document.getElementById('lucroPct').value || 0) / 100);
+        const total = custoBase + lucro;
+
+        document.getElementById('rMaterial').textContent = `€${f(mat)}`;
+        document.getElementById('rEnergia').textContent = `€${f(ene)}`;
+        document.getElementById('rDesgaste').textContent = `€${f(desg)}`;
+        document.getElementById('rExtras').textContent = `€${f(extras)}`;
+        document.getElementById('rMao').textContent = `€${f(mao)}`;
+        document.getElementById('rCustoProducao').textContent = `€${f(custoBase)}`;
+        document.getElementById('rLucroEuros').textContent = `€${f(lucro)}`;
+        document.getElementById('rTotal').textContent = `€${f(total)}`;
+        document.getElementById('result-area').style.display = 'block';
+
+        dadosPDF = { cliente, projeto, data: new Date().toLocaleDateString('pt-PT'), total, tempoTotal, pecas: pecasLista, obs: document.getElementById('observacoes').value, custos: { mat, ene, desg, extras, mao, base: custoBase, lucro, total } };
+        window._orcamentoAtual = dadosPDF;
+    }
+
+    function guardar() {
+        if(!window._orcamentoAtual) { alert('Calcule primeiro!'); return; }
+        
+        // --- COLOQUE O SEU URL DA GOOGLE AQUI ---
+        const URL_GOOGLE = "https://script.google.com/macros/s/AKfycbwW0_txHo2k8TvpC9v2amyXXenatKCYj-Aq4649vE0yigIwu4jxyhA2prev7SawGRl0/exec";
+
+        if(URL_GOOGLE.includes("COLE_AQUI")) { alert("Erro: Precisa de colar o link do Apps Script no código!"); return; }
+
+        fetch(URL_GOOGLE, {
+            method: 'POST',
+            mode: 'no-cors',
+            body: JSON.stringify(window._orcamentoAtual)
+        }).then(() => alert('Enviado para Google Sheets!'))
+          .catch(err => alert('Erro ao enviar. Verifique o link.'));
+    }
+
+    function gerarPDF() {
+        if (!dadosPDF) { alert("Calcule primeiro."); return; }
+        const nomeF = `Orcamento_${dadosPDF.cliente}_${dadosPDF.projeto}`.replace(/\s+/g, '_');
+        var docDef = {
+            content: [
+                { text: 'ORÇAMENTO 3D', style: 'header', alignment: 'center', margin: [0, 0, 0, 20] },
+                { columns: [ { text: `Cliente: ${dadosPDF.cliente}\nProjeto: ${dadosPDF.projeto}` }, { text: `Data: ${dadosPDF.data}\nTempo: ${dadosPDF.tempoTotal}h`, alignment: 'right' } ] },
+                { text: '\nDetalhes:', style: 'subheader' },
+                { table: { headerRows: 1, widths: ['*', 'auto', 'auto', 'auto', 'auto'], body: [ ['Peça', 'Qtd', 'Extras', 'Peso', 'Tempo'], ...dadosPDF.pecas.map(p => [p.nome, p.qtd, '€'+f(p.extras), p.peso+'g', p.tempo+'h']) ] }, layout: 'lightHorizontalLines' },
+                { text: '\nFinanceiro:', style: 'subheader' },
+                { table: { widths: ['*', 100], body: [ ['Custo Produção', '€'+f(dadosPDF.custos.base)], ['Lucro', '€'+f(dadosPDF.custos.lucro)], [{text:'TOTAL', bold:true}, {text:'€'+f(dadosPDF.total), bold:true}] ] } },
+                { text: '\nObservações:', style: 'subheader' }, { text: dadosPDF.obs || 'Nenhuma.' }
+            ],
+            styles: { header: { fontSize: 18, bold: true }, subheader: { fontSize: 12, bold: true } }
+        };
+        pdfMake.createPdf(docDef).download(`${nomeF}.pdf`);
+    }
+</script>
+</body>
+</html>
